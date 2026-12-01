@@ -48,6 +48,12 @@ String? pwaInstallHint() => pwaInstallHintImpl();
 /// `externalApplication` 模式（Android/iOS 都會跳出系統瀏覽器）。
 void openExternalUrl(String url) => openExternalUrlImpl(url);
 
+/// 前往另一個網站（給品牌更名公告的「前往新網站」用）。
+///
+/// Web 在同一個分頁換頁（`location.href`）；其他平台同 [openExternalUrl]，
+/// 用 url_launcher 跳出系統瀏覽器。
+void navigateToUrl(String url) => navigateToUrlImpl(url);
+
 /// Web 的啟動模式：`"pwa"`（已安裝、standalone）或 `"browser"`；非 web 回 null。
 String? webLaunchMode() => webLaunchModeImpl();
 

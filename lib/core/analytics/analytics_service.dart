@@ -150,6 +150,31 @@ class AnalyticsService {
 				"aborted": aborted,
 			});
 
+	// ===== 品牌更名公告（追蹤搬到新網站的比例）=====
+
+	static const String rebrandGoNewSite = "go_new_site";
+	static const String rebrandExport = "export";
+	static const String rebrandStay = "stay";
+
+	static const String exportSuccess = "success";
+	static const String exportFailed = "failed";
+	static const String exportCancelled = "cancelled";
+
+	/// 首頁顯示品牌更名公告（每次 App 啟動最多一次）。
+	Future<void> logRebrandNoticeShown() =>
+			_log("rebrand_notice_shown", <String, Object?>{});
+
+	/// 公告上按了哪個按鈕。
+	///
+	/// [action]：[rebrandGoNewSite] / [rebrandExport] / [rebrandStay]。
+	/// 匯出在流程結束後才送，[exportResult] 帶 [exportSuccess] / [exportFailed] /
+	/// [exportCancelled]；其他按鈕不帶。
+	Future<void> logRebrandNoticeAction(String action, {String? exportResult}) =>
+			_log("rebrand_notice_action", <String, Object?>{
+				"notice_action": action,
+				"export_result": exportResult,
+			});
+
 	// ===== 家長頁 =====
 
 	/// 家長頁點下「請作者喝咖啡」項目（外連跳轉前送出）。

@@ -2,12 +2,11 @@ import "dart:typed_data";
 
 import "package:file_picker/file_picker.dart";
 import "package:flutter/material.dart";
-import "package:package_info_plus/package_info_plus.dart";
 import "package:provider/provider.dart";
 
 import "../../../core/constants/app_colors.dart";
 import "../../../core/constants/ui_strings.dart";
-import "../../../core/storage/backup_io.dart";
+import "../../../core/storage/backup_export.dart";
 import "../../../core/storage/backup_service.dart";
 import "../../../core/storage/gallery_repository.dart";
 import "../../../core/storage/settings_repository.dart";
@@ -76,23 +75,9 @@ class _BackupPageState extends State<BackupPage> {
 		final GalleryRepository gallery = context.read<GalleryRepository>();
 		setState(() => _busy = true);
 		try {
-			// 版本字串取自 pubspec.yaml 的 version（build 時寫進 app）
-			final PackageInfo info = await PackageInfo.fromPlatform();
-			final Uint8List bytes = await BackupService.exportBackup(
+			final bool ok = await exportBackupToFile(
 				settings: settings,
 				gallery: gallery,
-				appVersion: "${info.version}+${info.buildNumber}",
-			);
-			final DateTime now = DateTime.now();
-			final String stamp = "${now.year.toString().padLeft(4, '0')}"
-					"${now.month.toString().padLeft(2, '0')}"
-					"${now.day.toString().padLeft(2, '0')}-"
-					"${now.hour.toString().padLeft(2, '0')}"
-					"${now.minute.toString().padLeft(2, '0')}";
-			final String filename = "kid-puzzle-backup-$stamp.kpb";
-			final bool ok = await saveBackupFile(
-				suggestedFileName: filename,
-				bytes: bytes,
 			);
 			if (!mounted) return;
 			_showSnack(ok ? ParentStrings.backupExportDone : ParentStrings.backupCancelled);

@@ -172,6 +172,11 @@ void openExternalUrlImpl(String url) {
 	web.window.open(url, "_blank", "noopener,noreferrer");
 }
 
+/// 在同一個分頁前往另一個網站（品牌更名公告用）。
+void navigateToUrlImpl(String url) {
+	web.window.location.href = url;
+}
+
 /// 偵測 Safari（含 iOS Safari）；排除 Chrome / Edge / Firefox（UA 也含 "Safari"）。
 bool _isSafari() {
 	final String ua = web.window.navigator.userAgent;

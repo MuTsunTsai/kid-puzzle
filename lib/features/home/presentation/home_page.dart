@@ -19,6 +19,7 @@ import "../../../shared/widgets/tutorial_bubble.dart";
 // ignore: unused_import
 import "../../../shared/widgets/parental_lock_dialog.dart";
 import "widgets/gear_button.dart";
+import "widgets/rebrand_notice.dart";
 
 /// 首頁：大「開始」按鈕、右上長按齒輪進家長區。
 ///
@@ -46,6 +47,15 @@ class _HomePageState extends State<HomePage> with RouteAware {
 	/// `_maybeStartTutorial` 啟動時固定一次，避免步驟陣列在中途變動。
 	String? _pwaHint;
 
+	/// 這次 App 執行期間是否已顯示過品牌更名公告。
+	///
+	/// 只在啟動時顯示一次：從遊戲 / 家長區返回首頁不再出現。用 static 而非 State
+	/// 欄位，萬一首頁 State 被重建也不會再跳；不持久化，下次開 App 會再顯示。
+	static bool _rebrandShownThisRun = false;
+
+	/// 品牌更名公告目前是否蓋在首頁上。顯示期間不跑首頁教學，關閉後才跑。
+	bool _showRebrand = false;
+
 	@override
 	void initState() {
 		super.initState();
@@ -58,6 +68,11 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			onFinish: () => unawaited(
 					AnalyticsService.instance.logTutorialComplete("home")),
 		);
+		if (!_rebrandShownThisRun) {
+			_rebrandShownThisRun = true;
+			_showRebrand = true;
+			unawaited(AnalyticsService.instance.logRebrandNoticeShown());
+		}
 		// 等第一幀畫完才能取得各 widget 的實際 rect、再啟動教學
 		WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartTutorial());
 	}
@@ -83,11 +98,14 @@ class _HomePageState extends State<HomePage> with RouteAware {
 	@override
 	void didPopNext() {
 		// 從子頁面 pop 回首頁：教學版本可能被重設，重跑一次檢查。
+		// （品牌更名公告只在啟動時顯示一次，這裡不再顯示。）
 		_maybeStartTutorial();
 	}
 
 	Future<void> _maybeStartTutorial() async {
 		if (!mounted) return;
+		// 公告顯示中不跑教學（showcase 的 overlay 會蓋在公告上面）
+		if (_showRebrand) return;
 		final SettingsRepository repo = context.read<SettingsRepository>();
 		final int seen = repo.tutorialVersionSeen("home");
 		if (seen >= HomePage._homeTutorialVersion) return;
@@ -123,131 +141,147 @@ class _HomePageState extends State<HomePage> with RouteAware {
 	@override
 	Widget build(BuildContext context) {
 		return Scaffold(
-			body: Container(
-				decoration: const BoxDecoration(
-					gradient: LinearGradient(
-						begin: Alignment.topLeft,
-						end: Alignment.bottomRight,
-						colors: <Color>[
-							AppColors.primary,
-							AppColors.accent,
-						],
-					),
+			body: Stack(
+				children: <Widget>[
+					Positioned.fill(child: _buildHome(context)),
+					// 品牌更名公告：蓋在整個首頁上（含安全區）
+					if (_showRebrand) RebrandNotice(onDismiss: _dismissRebrand),
+				],
+			),
+		);
+	}
+
+	/// 關閉品牌更名公告（這次執行期間不再顯示），接著才跑首頁教學。
+	void _dismissRebrand() {
+		setState(() => _showRebrand = false);
+		_maybeStartTutorial();
+	}
+
+	Widget _buildHome(BuildContext context) {
+		return Container(
+			decoration: const BoxDecoration(
+				gradient: LinearGradient(
+					begin: Alignment.topLeft,
+					end: Alignment.bottomRight,
+					colors: <Color>[
+						AppColors.primary,
+						AppColors.accent,
+					],
 				),
-				child: SafeArea(
-					child: Stack(
-						children: <Widget>[
-							// 右上：家長入口
-							Positioned(
-								top: 12,
-								right: 12,
-								child: Showcase.withWidget(
-									key: _gearKey,
-									targetShapeBorder: const CircleBorder(),
-									container: TutorialBubble(
-										text: HomeStrings.gearTutorial,
-										onTap: _showcase.next,
-									),
-									child: GearButton(
-										onLongPressComplete: () => _enterParent(context),
-										bigKidMode:
-												context.read<SettingsRepository>().bigKidMode,
-									),
+			),
+			child: SafeArea(
+				child: Stack(
+					children: <Widget>[
+						// 右上：家長入口
+						Positioned(
+							top: 12,
+							right: 12,
+							child: Showcase.withWidget(
+								key: _gearKey,
+								targetShapeBorder: const CircleBorder(),
+								container: TutorialBubble(
+									text: HomeStrings.gearTutorial,
+									onTap: _showcase.next,
+								),
+								child: GearButton(
+									onLongPressComplete: () => _enterParent(context),
+									bigKidMode:
+											context.read<SettingsRepository>().bigKidMode,
 								),
 							),
-							// 中央：模式按鈕。教學氣泡高亮整排按鈕、文案不綁特定模式。
-							Center(
-								child: Showcase.withWidget(
-									key: _startKey,
-									targetBorderRadius:
-											const BorderRadius.all(Radius.circular(48)),
-									container: TutorialBubble(
-										text: HomeStrings.startTutorial,
-										onTap: _showcase.next,
-									),
-									// 四個模式排成 2 × 2（橫排四顆在手機上超出畫面寬度）
-									child: Column(
-										mainAxisSize: MainAxisSize.min,
-										children: <Widget>[
-											Row(
-												mainAxisSize: MainAxisSize.min,
-												children: <Widget>[
-													_StartButton(
-														label: HomeStrings.startInsetPuzzle,
-														onPressed: () => _openMode(AppRoutes.insetPuzzleSetup),
-													),
-													const SizedBox(width: 24),
-													_StartButton(
-														label: HomeStrings.startMultiPuzzle,
-														onPressed: () => _openMode(AppRoutes.puzzleSetup),
-													),
-												],
-											),
-											const SizedBox(height: 20),
-											Row(
-												mainAxisSize: MainAxisSize.min,
-												children: <Widget>[
-													_StartButton(
-														label: HomeStrings.startMemoryGame,
-														onPressed: () => _openMode(AppRoutes.memoryGameSetup),
-													),
-													const SizedBox(width: 24),
-													// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
-													_StartButton(
-														label: HomeStrings.startCounting,
-														onPressed: () => _openMode(AppRoutes.countingSetup),
-													),
-												],
+						),
+						// 中央：模式按鈕。教學氣泡高亮整排按鈕、文案不綁特定模式。
+						Center(
+							child: Showcase.withWidget(
+								key: _startKey,
+								targetBorderRadius:
+										const BorderRadius.all(Radius.circular(48)),
+								container: TutorialBubble(
+									text: HomeStrings.startTutorial,
+									onTap: _showcase.next,
+								),
+								// 四個模式排成 2 × 2（橫排四顆在手機上超出畫面寬度）
+								child: Column(
+									mainAxisSize: MainAxisSize.min,
+									children: <Widget>[
+										Row(
+											mainAxisSize: MainAxisSize.min,
+											children: <Widget>[
+												_StartButton(
+													label: HomeStrings.startInsetPuzzle,
+													onPressed: () => _openMode(AppRoutes.insetPuzzleSetup),
+												),
+												const SizedBox(width: 24),
+												_StartButton(
+													label: HomeStrings.startMultiPuzzle,
+													onPressed: () => _openMode(AppRoutes.puzzleSetup),
+												),
+											],
+										),
+										const SizedBox(height: 20),
+										Row(
+											mainAxisSize: MainAxisSize.min,
+											children: <Widget>[
+												_StartButton(
+													label: HomeStrings.startMemoryGame,
+													onPressed: () => _openMode(AppRoutes.memoryGameSetup),
+												),
+												const SizedBox(width: 24),
+												// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
+												_StartButton(
+													label: HomeStrings.startCounting,
+													onPressed: () => _openMode(AppRoutes.countingSetup),
+												),
+											],
+										),
+									],
+								),
+							),
+						),
+						// 底部標題
+						const Positioned(
+							bottom: 24,
+							left: 0,
+							right: 0,
+							child: Center(
+								child: Text(
+									HomeStrings.appTitle,
+									style: TextStyle(
+										fontSize: 24,
+										color: Colors.white,
+										fontWeight: FontWeight.bold,
+										shadows: <Shadow>[
+											Shadow(
+												offset: Offset(1, 1),
+												blurRadius: 3,
+												color: Colors.black38,
 											),
 										],
 									),
 								),
 							),
-							// 底部標題
-							const Positioned(
-								bottom: 24,
-								left: 0,
-								right: 0,
-								child: Center(
-									child: Text(
-										HomeStrings.appTitle,
-										style: TextStyle(
-											fontSize: 24,
-											color: Colors.white,
-											fontWeight: FontWeight.bold,
-											shadows: <Shadow>[
-												Shadow(
-													offset: Offset(1, 1),
-													blurRadius: 3,
-													color: Colors.black38,
-												),
-											],
-										),
-									),
-								),
-							),
-							// 教學流程第一步：歡迎訊息純氣泡
-							CenteredShowcaseBubble(
-								showcaseKey: _welcomeKey,
-								message: HomeStrings.welcomeMessage,
-								// 點任意處：先請求全螢幕橫向（user gesture context 內），
-								// 再推進到下一步教學。
-								onTap: () {
-									requestFullscreenLandscape();
-									_showcase.next();
-								},
-							),
-							// 教學第二步（僅 web 且非 standalone）：PWA 安裝引導純氣泡。
-							// _pwaHint == null 時 _maybeStartTutorial 不會把這個 key
-							// 加進 steps，CenteredShowcaseBubble 雖仍掛在 tree 上但不會
-							// 被觸發；message 給空字串避免 build 期 layout 計算。
-							CenteredShowcaseBubble(
-								showcaseKey: _pwaHintKey,
-								message: _pwaHint ?? "",
-								onTap: _showcase.next,
-							),
-						],
-					),
+						),
+						// 教學流程第一步：歡迎訊息純氣泡
+						CenteredShowcaseBubble(
+							showcaseKey: _welcomeKey,
+							message: HomeStrings.welcomeMessage,
+							// 點任意處：先請求全螢幕橫向（user gesture context 內），
+							// 再推進到下一步教學。
+							onTap: () {
+								requestFullscreenLandscape();
+								_showcase.next();
+							},
+						),
+						// 教學第二步（僅 web 且非 standalone）：PWA 安裝引導純氣泡。
+						// _pwaHint == null 時 _maybeStartTutorial 不會把這個 key
+						// 加進 steps，CenteredShowcaseBubble 雖仍掛在 tree 上但不會
+						// 被觸發；message 給空字串避免 build 期 layout 計算。
+						CenteredShowcaseBubble(
+							showcaseKey: _pwaHintKey,
+							message: _pwaHint ?? "",
+							onTap: _showcase.next,
+						),
+					],
 				),
 			),
 		);

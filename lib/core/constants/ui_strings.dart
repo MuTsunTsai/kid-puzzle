@@ -42,6 +42,21 @@ class HomeStrings {
 			"即可安裝成為一般的應用程式喔！";
 }
 
+/// 品牌更名公告（首頁每次進入都顯示）。
+class RebrandStrings {
+	const RebrandStrings._();
+
+	static const String title = "我們換新名字囉！";
+	static const String body = "『幼兒益智遊戲』現在改名叫『童行動動腦』，也搬到新家了，"
+			"之後的新遊戲和更新都會在新網站上喔！\n\n"
+			"如果您在這裡調整過設定、或加入了自己的照片，可以先按「匯出設定」存成一個檔案，"
+			"再到新網站的「家長設定 → 設定備份」匯入，就能接著使用了。";
+	static const String goToNewSite = "前往新網站";
+	static const String exportSettings = ParentStrings.backupExport;
+	static const String stayHere = "先留在這裡玩";
+	static const String newSiteUrl = "https://totside.github.io/kid-puzzle/";
+}
+
 /// 拼圖設定頁。
 class SetupStrings {
 	const SetupStrings._();
@@ -321,6 +336,13 @@ String _buildPreheatCharSet() {
 		HomeStrings.gearTutorial,
 		HomeStrings.pwaHintSafari,
 		HomeStrings.pwaHintGeneric,
+		// RebrandStrings
+		RebrandStrings.title,
+		RebrandStrings.body,
+		RebrandStrings.goToNewSite,
+		RebrandStrings.exportSettings,
+		RebrandStrings.stayHere,
+		// newSiteUrl 不放：全是半形英數，不需要預熱，也會拉低 probe 的平均字寬
 		// SetupStrings
 		SetupStrings.startButton,
 		SetupStrings.rangeTutorial,
@@ -475,6 +497,10 @@ String _buildPreheatCharSet() {
 	final StringBuffer buf = StringBuffer();
 	for (final String s in <String>[...all, ...counting]) {
 		for (final int cp in s.runes) {
+			// 換行等控制字元不放：FontReadyProbe 以「單行寬度 / 字數」判斷字型就緒，
+			// 換行會把 probe 切成多行、量到的寬度只剩最長一行，載入畫面就永遠不會消失
+			// （品牌更名公告的內文含 \n\n、排在前面時實際踩過）。
+			if (cp < 0x20) continue;
 			if (seen.add(cp)) {
 				buf.writeCharCode(cp);
 			}

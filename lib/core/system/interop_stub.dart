@@ -22,6 +22,8 @@ void openExternalUrlImpl(String url) {
 	launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
 }
 
+void navigateToUrlImpl(String url) => openExternalUrlImpl(url);
+
 String? webLaunchModeImpl() => null;
 
 ({int elapsedMs, bool swControlled})? webLoadTimingImpl() => null;
